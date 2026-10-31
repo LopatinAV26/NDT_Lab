@@ -46,6 +46,9 @@ private:
     };
 
     void DrawScheme(ImVec2 size);
+    bool IsDeviceAvailable(const XrayDevice &device) const;
+    void SelectCompatibleDevice();
+    bool IsSidewaysBeam() const;
     // панорамная схема с конусным аппаратом (торцевой конус, полусфера): пучок вдоль трубы
     bool IsConeInPipe() const;
     // во сколько раз путь луча в стенке длиннее её толщины (конус внутри трубы)
@@ -63,7 +66,8 @@ private:
     float RootBulge() const;
     float ThicknessShare() const;
     static constexpr float ellipseFilmLength = 200.f; // детектор в сечении на эллипс, мм
-    static constexpr float frontalAngleMax = 5.f; // наклон к плоскости шва для фронтальной, градусы
+    static constexpr float frontalAngleMax = 45.f; // предел наклона к плоскости шва для фронтальной, градусы
+    static constexpr float frontalAngleWarning = 5.f; // выше этого угла смещение подсвечивается красным
 
     std::string nameAxisY = "Экспозиция, мА х мин";
     int deviceIndex = {0};

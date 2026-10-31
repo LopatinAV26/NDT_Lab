@@ -1,6 +1,26 @@
 #include "resourceManager.hpp"
 #include <SDL3/SDL_log.h>
 #include <toml++/toml.hpp>
+#include <array>
+
+namespace
+{
+    constexpr std::array<std::string_view, static_cast<size_t>(XrayExposureMode::Count)> exposureModeNames{
+        "any", "frontal", "panoramic"};
+}
+
+std::string_view GetXrayExposureModeStr(XrayExposureMode mode)
+{
+    return exposureModeNames.at(static_cast<size_t>(mode));
+}
+
+XrayExposureMode ParseXrayExposureMode(std::string_view value)
+{
+    for (size_t i = 0; i < exposureModeNames.size(); ++i)
+        if (value == exposureModeNames[i])
+            return static_cast<XrayExposureMode>(i);
+    return XrayExposureMode::Any;
+}
 
 std::vector<XrayDevice> ResourceManager::LoadDevices(const std::filesystem::path &pathToDevices)
 {
@@ -38,6 +58,12 @@ std::vector<XrayDevice> ResourceManager::LoadDevices(const std::filesystem::path
 
         if (auto *value = deviceTable->get("information"))
             device.information = value->value_or("");
+
+        if (auto *value = deviceTable->get("model"))
+            device.model = value->value_or("");
+
+        if (auto *value = deviceTable->get("exposureMode"))
+            device.exposureMode = ParseXrayExposureMode(value->value_or("any"));
 
         if (auto *value = deviceTable->get("electricPower"))
             device.electricPower = value->value_or(1.f);

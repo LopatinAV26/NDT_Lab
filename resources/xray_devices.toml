@@ -163,8 +163,9 @@ voltage = 300.0
 points = [[27.0, 1], [70.0, 60]]
 
 [[devices]]
-#id = "eresco_32_mf4_c"
-name = "МАРТ-200"
+name = "МАРТ-200 (фронтально)"
+model = "mart200"
+exposureMode = "frontal"
 information = "тип РА: постоянный\nнапряжение: 105-200 кВ\nдиаметр фокусного пятна: 2.2 мм"
 electricPower = 450.0
 currentAdjustment = false
@@ -197,6 +198,33 @@ points = [[0.70, 0.7], [16.50, 20]]
 name = "200 кВ фронтально"
 voltage = 200.0
 points = [[1.9, 0.7], [24.5, 20]]
+
+[[devices]]
+name = "МАРТ-200 (панорамно)"
+model = "mart200"
+exposureMode = "panoramic"
+information = "тип РА: постоянный\nнапряжение: 105-200 кВ\nдиаметр фокусного пятна: 2.2 мм"
+electricPower = 450.0
+currentAdjustment = false
+voltageMaximum = 200.0
+currentMinimum = 0.5
+currentMaximum = 0.5
+focusDistanceDefault = 700.0
+focalSpotSize = 2.2
+beamAngleX = 140.0
+beamAngleY = 140.0
+exposureMultiplier = 1.0
+#steelThicknessMax = 20.0
+
+[[devices.curves]]
+name = "170 кВ"
+voltage = 170.0
+points = [[1.0, 2.7], [12, 27]]
+
+[[devices.curves]]
+name = "200 кВ"
+voltage = 200.0
+points = [[1.0, 1.6], [20.0, 28]]
 
 [[devices]]
 name = "РПД-200 / РПД-200С"

@@ -3,6 +3,19 @@
 #include <vector>
 #include <filesystem>
 #include <string>
+#include <string_view>
+#include <cstdint>
+
+enum class XrayExposureMode : uint8_t
+{
+	Any,
+	Frontal,
+	Panoramic,
+	Count
+};
+
+std::string_view GetXrayExposureModeStr(XrayExposureMode mode);
+XrayExposureMode ParseXrayExposureMode(std::string_view value);
 
 struct Curve
 {
@@ -16,6 +29,8 @@ struct XrayDevice
 {
 	std::string name;
 	std::string information;
+	std::string model; // общая модель для вариантов номограммы одного аппарата
+	XrayExposureMode exposureMode = XrayExposureMode::Any;
 	std::vector<Curve> curveVector;
 	float electricPower = {1.f};
 	float voltageMaximum = {200.f};

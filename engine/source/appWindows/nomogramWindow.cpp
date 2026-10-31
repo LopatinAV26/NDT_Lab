@@ -538,6 +538,8 @@ void NomogramWindow::Show()
 		return;
 	}
 
+	SelectCompatibleDevice();
+
 	// слева параметры и номограмма, справа схема; всё по высоте окна, без прокрутки
 	const float spacing = ImGui::GetStyle().ItemSpacing.x;
 	const float controlsWidth = std::max(380.f, ImGui::GetContentRegionAvail().x * 0.45f);
@@ -550,7 +552,9 @@ void NomogramWindow::Show()
 		for (int i = 0; i < std::ssize(calculatedDevices); ++i)
 		{
 			const bool isSelected = (deviceIndex == i);
-			if (ImGui::Selectable(calculatedDevices[i].name.c_str(), isSelected))
+			const bool available = IsDeviceAvailable(devices[i]);
+			if (ImGui::Selectable(calculatedDevices[i].name.c_str(), isSelected,
+							  available ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled))
 				deviceIndex = i;
 
 			if (isSelected)
@@ -593,8 +597,11 @@ void NomogramWindow::Show()
 		{
 			scheme = static_cast<Scheme>(i);
 			pipeDiameter = diameterRanges[i].byDefault;
+			SelectCompatibleDevice();
 		}
 	}
+
+	deviceCurrent = std::clamp(deviceCurrent, devices[deviceIndex].currentMinimum, devices[deviceIndex].currentMaximum);
 
 	const bool isPipe = scheme != Scheme::Plate;
 	// через две стенки просвечивается удвоенная толщина
@@ -637,31 +644,20 @@ void NomogramWindow::Show()
 		const float h = std::sqrt(std::max(focusDistance * focusDistance - shift * shift, 0.f));
 		const float f = std::max(h - pipeDiameter - bulge, 0.f);
 		// эллипс: не более 45° от плоскости шва (смещение ≤ f), больше 0,2f — с предупреждением на схеме;
-		// фронтальная: луч на центр детектора не более 5° к плоскости шва
+		// фронтальная: луч на центр детектора не более 45° к плоскости шва, выше 5° — красная подпись
 		const float shiftMax = (scheme == Scheme::Elliptic)
 								   ? f
-								   : focusDistance * std::sin(frontalAngleMax * 3.14159265f / 180.f);
+								   : focusDistance * std::sin(frontalAngleMax * pi / 180.f);
 		sourceShift = std::clamp(sourceShift, 0.f, shiftMax);
-		// у эллипса больше 0,2f — подпись красная, как предупреждение на схеме
-		const bool overShift = scheme == Scheme::Elliptic && sourceShift > 0.2f * f + 0.5f;
-		if (scheme == Scheme::Elliptic)
-			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("(?)").x - spacing);
+		const bool overShift = scheme == Scheme::Elliptic
+							   ? sourceShift > 0.2f * f + 0.5f
+							   : sourceShift > focusDistance * std::sin(frontalAngleWarning * pi / 180.f);
 		if (overShift)
 			ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 80, 60, 255));
 		ImGui::DragFloat("##Смещение источника#", &sourceShift, 0.5f, 0.f, shiftMax,
 						 "Смещение источника: %.0f мм", ImGuiSliderFlags_AlwaysClamp);
 		if (overShift)
 			ImGui::PopStyleColor();
-		if (scheme == Scheme::Elliptic)
-		{
-			ImGui::SameLine();
-			char shiftHelp[256];
-			std::snprintf(shiftHelp, sizeof(shiftHelp),
-						  "В соответствии с РД-25.160.10-КТН-0016-23 \n"
-						  "рекомендуется значение 0.2f (%.0f мм)",
-						  0.2f * f);
-			NDT::HelpMarker(shiftHelp);
-		}
 	}
 	else if (IsConeInPipe())
 	{
@@ -736,6 +732,7 @@ void NomogramWindow::Show()
 
 	// рекомендуемое напряжение U = 7·S + 100 кВ, S — просвечиваемая толщина (с учётом пути, если включён);
 	// на номограмме для него — точка и пунктирная кривая, если аппарат может дать такой режим
+	calculatedDevices = ExposureRecalculation(devices, focusDistance, deviceCurrent);
 	const XrayDevice &device = calculatedDevices[deviceIndex];
 	const int recommendedU = static_cast<int>(std::lround(7.f * steelThickness * wallFactor * pathFactor + 100.f));
 	float curveUMin = std::numeric_limits<float>::max();
@@ -750,16 +747,33 @@ void NomogramWindow::Show()
 	const bool overVoltage = recommendedU > device.voltageMaximum;
 	const bool overPower = recommendedU * deviceCurrent > device.electricPower;
 	const bool drawRecommended = byVoltage && inRange && !overVoltage && !overPower;
+	const auto neighbors = NeighborCurves(device.curveVector, static_cast<float>(recommendedU));
+	std::optional<Curve> recommendedCurve;
+	if (drawRecommended && neighbors)
+		recommendedCurve = InterpolatedCurve(*neighbors, pathFactor);
+	const double recommendedX = steelThickness * wallFactor;
+	std::optional<double> recommendedExposure;
+	if (recommendedCurve && recommendedX >= recommendedCurve->xData.front() && recommendedX <= recommendedCurve->xData.back())
+		recommendedExposure = std::pow(10.f, CurveLogExposure(*recommendedCurve, static_cast<float>(recommendedX), 1.f));
+	const char *unit = measureIndex == Measure::mAxmin ? "мА х мин"
+					   : measureIndex == Measure::min ? "мин" : "с";
 
+	ImGui::PushTextWrapPos(0.f);
 	if (!byVoltage)
-		ImGui::Text("Рекомендуемое напряжение: %d кВ (кривые не по напряжению)", recommendedU);
+		ImGui::Text("Рекомендуемое U = %d кВ (кривые не по напряжению)", recommendedU);
 	else if (overVoltage)
-		ImGui::TextColored(ImVec4(1.f, 0.31f, 0.24f, 1.f), "Рекомендуемое напряжение: %d кВ - превышает напряжение РА", recommendedU);
+		ImGui::TextColored(ImVec4(1.f, 0.31f, 0.24f, 1.f), "Рекомендуемое U = %d кВ - превышает напряжение РА", recommendedU);
 	else if (overPower)
 		ImGui::TextColored(ImVec4(1.f, 0.31f, 0.24f, 1.f),
-						   "Рекомендуемое напряжение: %d кВ - превышена мощность РА", recommendedU);
+						   "Рекомендуемое U = %d кВ - превышена мощность РА", recommendedU);
+	else if (recommendedExposure)
+		ImGui::Text(measureIndex == Measure::sec
+					? "Рекомендуемое U = %d кВ T = %.0f %s"
+					: "Рекомендуемое U = %d кВ T = %.1f %s",
+					recommendedU, *recommendedExposure, unit);
 	else
-		ImGui::Text("Рекомендуемое напряжение: %d кВ", recommendedU);
+		ImGui::Text("Рекомендуемое U = %d кВ", recommendedU);
+	ImGui::PopTextWrapPos();
 
 	if (ImPlot::BeginPlot(calculatedDevices[deviceIndex].name.c_str(),
 						  ImVec2(-1.f, ImGui::GetContentRegionAvail().y), // до низа окна
@@ -768,10 +782,9 @@ void NomogramWindow::Show()
 		ImPlot::SetupAxes("Толщина стали, мм", nameAxisY.c_str(),
 						  ImPlotAxisFlags_AutoFit,
 						  ImPlotAxisFlags_AutoFit);
+		ImPlot::SetupMouseText(ImPlotLocation_SouthWest);
 
 		ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
-
-		calculatedDevices = ExposureRecalculation(devices, focusDistance, deviceCurrent);
 
 		std::vector<CurvesRef> visibleLines; // массив структур массивов
 		visibleLines.reserve(calculatedDevices[deviceIndex].curveVector.size());
@@ -796,10 +809,9 @@ void NomogramWindow::Show()
 		}
 		DrawMarkers(visibleLines, steelThickness * wallFactor);
 
-		const auto neighbors = NeighborCurves(calculatedDevices[deviceIndex].curveVector, static_cast<float>(recommendedU));
-		if (drawRecommended && neighbors)
+		if (recommendedCurve)
 		{
-			const Curve between = InterpolatedCurve(*neighbors, pathFactor);
+			const Curve &between = *recommendedCurve;
 			auto exposure = [&](float x)
 			{ return std::pow(10.f, CurveLogExposure(between, x, 1.f)); };
 
@@ -825,10 +837,10 @@ void NomogramWindow::Show()
 			ImPlot::PlotLine("##recommended", dx.data(), dy.data(), static_cast<int>(dx.size()), dashSpec);
 
 			// точка при текущей толщине — только в пределах кривой
-			const double px = steelThickness * wallFactor;
-			if (px >= xMin && px <= xMax)
+			if (recommendedExposure)
 			{
-				const double py = exposure(static_cast<float>(px));
+				const double px = recommendedX;
+				const double py = *recommendedExposure;
 				ImPlotSpec markerSpec;
 				markerSpec.Marker = ImPlotMarker_Diamond;
 				markerSpec.MarkerSize = 6.f;
@@ -836,12 +848,6 @@ void NomogramWindow::Show()
 				markerSpec.MarkerLineColor = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg); // контур — цвет фона
 				ImPlot::PlotScatter("##recommended-point", &px, &py, 1, markerSpec);
 
-				const char *unit = measureIndex == Measure::mAxmin ? "мА х мин"
-								   : measureIndex == Measure::min  ? "мин"
-																   : "с";
-				ImPlot::Annotation(px, py, accent, ImVec2(8.f, 14.f), true,
-								   measureIndex == Measure::sec ? "U=%d кВ T=%.0f %s" : "U=%d кВ T=%.1f %s",
-								   recommendedU, py, unit);
 			}
 		}
 
@@ -919,6 +925,37 @@ bool NomogramWindow::IsConeInPipe() const
 		return false;
 	const XrayDevice &device = devices[deviceIndex];
 	return device.beamAngleY < 360.f && device.beamAngleX == device.beamAngleY;
+}
+
+bool NomogramWindow::IsDeviceAvailable(const XrayDevice &device) const
+{
+	if (scheme == Scheme::Panoramic && device.exposureMode == XrayExposureMode::Frontal)
+		return false;
+	if ((scheme == Scheme::Plate || scheme == Scheme::Elliptic) && device.exposureMode == XrayExposureMode::Panoramic)
+		return false;
+	return true;
+}
+
+void NomogramWindow::SelectCompatibleDevice()
+{
+	if (IsDeviceAvailable(devices[deviceIndex]))
+		return;
+
+	// При смене схемы сначала выбираем другой вариант того же аппарата.
+	const std::string &model = devices[deviceIndex].model;
+	auto it = std::find_if(devices.begin(), devices.end(), [&](const XrayDevice &device)
+						   { return !model.empty() && device.model == model && IsDeviceAvailable(device); });
+	if (it == devices.end())
+		it = std::find_if(devices.begin(), devices.end(), [&](const XrayDevice &device)
+						  { return IsDeviceAvailable(device); });
+	if (it != devices.end())
+		deviceIndex = static_cast<int>(it - devices.begin());
+}
+
+bool NomogramWindow::IsSidewaysBeam() const
+{
+	return scheme == Scheme::Frontal &&
+		   devices[deviceIndex].exposureMode == XrayExposureMode::Panoramic;
 }
 
 void NomogramWindow::DrawScheme(ImVec2 size)
@@ -1042,6 +1079,9 @@ void NomogramWindow::DrawScheme(ImVec2 size)
 	// Пучок аппарата рисуем первым, под объектом: X — на продольном разрезе, Y — в сечении
 	const XrayDevice &device = devices[deviceIndex];
 	const bool panoramicDevice = device.beamAngleY >= 360.f;
+	// Панорамная номограмма торцевого конуса: на продольном разрезе ось пучка повёрнута влево.
+	const float beamAxis = IsSidewaysBeam() ? pi : pi / 2.f;
+	const float crossBeamAngle = IsSidewaysBeam() ? 360.f : device.beamAngleY;
 	const float sourceX = (scheme == Scheme::Frontal || scheme == Scheme::Elliptic) ? shiftX : coneShift;
 	// от источника до детектора на рисунке: до него пучок ровный, за ним гаснет
 	const float beamFull = cl.Px(cone						   ? std::hypot(coneShift, R + b)
@@ -1059,17 +1099,17 @@ void NomogramWindow::DrawScheme(ImVec2 size)
 	{
 		if (!broken || angleDeg >= 179.f)
 		{
-			Beam(c, xShown, 0.f, pi / 2.f, angleDeg, beamFull, beamFade);
+			Beam(c, xShown, 0.f, beamAxis, angleDeg, beamFull, beamFade);
 			return;
 		}
 		const float gapY = c.P(0.f, breakY).y;
 		c.dl->PushClipRect(clipMin, {clipMax.x, gapY - 3.f}, true);
-		Beam(c, xShown, 0.f, pi / 2.f, angleDeg, beamFull, beamFade);
+		Beam(c, xShown, 0.f, beamAxis, angleDeg, beamFull, beamFade);
 		c.dl->PopClipRect();
 
 		const float vy = aShown - aReal; // настоящий источник, выше рамки
 		c.dl->PushClipRect({clipMin.x, gapY + 3.f}, clipMax, true);
-		Beam(c, xReal, vy, pi / 2.f, angleDeg, c.Px(aShown + depth - vy), beamFade);
+		Beam(c, xReal, vy, beamAxis, angleDeg, c.Px(aShown + depth - vy), beamFade);
 		c.dl->PopClipRect();
 	};
 
@@ -1093,7 +1133,7 @@ void NomogramWindow::DrawScheme(ImVec2 size)
 		// конус вдоль трубы в сечении освещает весь периметр
 		cc.dl->PushClipRect(crossMin, p1, true);
 		if (scheme != Scheme::Panoramic)
-			drawBeam(cc, crossMin, p1, 0.f, 0.f, device.beamAngleY);
+			drawBeam(cc, crossMin, p1, 0.f, 0.f, crossBeamAngle);
 		else
 			Beam(cc, 0.f, 0.f, pi / 2.f, cone ? 360.f : device.beamAngleY, beamFull, beamFade);
 		cc.dl->PopClipRect();
@@ -1127,7 +1167,7 @@ void NomogramWindow::DrawScheme(ImVec2 size)
 			const float span = pi / static_cast<float>(FrontalExposures(D, steelThickness, aReal));
 			const float edgeX = (R + b) * std::sin(span);
 			const float edgeY = R + aReal + (R + b) * std::cos(span); // ниже источника
-			if (std::atan2(edgeX, edgeY) * 180.f / pi > device.beamAngleY / 2.f)
+			if (std::atan2(edgeX, edgeY) * 180.f / pi > crossBeamAngle / 2.f)
 				warnings.emplace_back("Пучок не накрывает края детектора по периметру");
 		}
 	}
@@ -1453,19 +1493,19 @@ void NomogramWindow::DrawMarkers(const std::vector<CurvesRef> &curves, float thi
 			{
 			case Measure::mAxmin:
 				ImPlot::Annotation(px, py, fillColor, ImVec2(8.0f, -14.0f), true,
-								   "%s S=%.1f %s  T=%.1f %s", line.label.c_str(), px, "мм", py, "мА х мин");
+								   "%s S = %.1f %s  T = %.1f %s", line.label.c_str(), px, "мм", py, "мА х мин");
 				break;
 			case Measure::min:
 				ImPlot::Annotation(px, py, fillColor, ImVec2(8.0f, -14.0f), true,
-								   "%s S=%.1f %s  T=%.1f %s", line.label.c_str(), px, "мм", py, "мин");
+								   "%s S = %.1f %s  T = %.1f %s", line.label.c_str(), px, "мм", py, "мин");
 				break;
 			case Measure::sec:
 				ImPlot::Annotation(px, py, fillColor, ImVec2(8.0f, -14.0f), true,
-								   "%s S=%.1f %s  T=%.0f %s", line.label.c_str(), px, "мм", py, "с");
+								   "%s S = %.1f %s  T = %.0f %s", line.label.c_str(), px, "мм", py, "с");
 				break;
 			default:
 				ImPlot::Annotation(px, py, fillColor, ImVec2(8.0f, -14.0f), true,
-								   "%s S=%.1f %s  T=%.1f %s", line.label.c_str(), px, "мм", py, "мА");
+								   "%s S = %.1f %s  T = %.1f %s", line.label.c_str(), px, "мм", py, "мА");
 				break;
 			}
 			break;
