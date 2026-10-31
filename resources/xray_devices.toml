@@ -1,6 +1,7 @@
 [[devices]]
 #id = "eresco_32_mf4_c"
 name = "Eresco 32 MF4-C"
+manual = "Eresco MF4.pdf"
 information = "тип РА: постоянный\nнапряжение: 5-200 кВ\nдиаметр фокусного пятна: 0.4 х 4.0 мм"
 electricPower = 600.0
 currentAdjustment = true
@@ -53,6 +54,7 @@ points = [[11.1, 2], [36.0, 50]]
 [[devices]]
 #id = "eresco_65_mf4_c"
 name = "Eresco 65 MF4-C"
+manual = "Eresco MF4.pdf"
 information = "тип РА: постоянный\nнапряжение: 5-300 кВ\nдиаметр фокусного пятна: 3.0 мм"
 electricPower = 900.0
 currentAdjustment = true
@@ -124,6 +126,7 @@ points = [[23.2, 1], [70.0, 45]]
 [[devices]]
 #id = "eresco_65_mf4_c"
 name = "Comet EVO 300D"
+manual = "Comet EVO 300D.pdf"
 information = "тип РА: постоянный\nнапряжение: 60-300 кВ\nдиаметр фокусного пятна: 3.0 мм"
 electricPower = 1200.0
 currentAdjustment = true
@@ -164,6 +167,7 @@ points = [[27.0, 1], [70.0, 60]]
 
 [[devices]]
 name = "МАРТ-200 (фронтально)"
+manual = "Mart-200-250.pdf"
 model = "mart200"
 exposureMode = "frontal"
 information = "тип РА: постоянный\nнапряжение: 105-200 кВ\nдиаметр фокусного пятна: 2.2 мм"
@@ -201,6 +205,7 @@ points = [[1.9, 0.7], [24.5, 20]]
 
 [[devices]]
 name = "МАРТ-200 (панорамно)"
+manual = "Mart-200-250.pdf"
 model = "mart200"
 exposureMode = "panoramic"
 information = "тип РА: постоянный\nнапряжение: 105-200 кВ\nдиаметр фокусного пятна: 2.2 мм"
@@ -228,6 +233,7 @@ points = [[1.0, 1.6], [20.0, 28]]
 
 [[devices]]
 name = "РПД-200 / РПД-200С"
+manual = "RPD-200S.pdf"
 information = "тип РА: постоянный\nнапряжение: 70-200 кВ\nдиаметр фокусного пятна: 2.0 x 2.0 мм"
 electricPower = 1000
 currentAdjustment = true
@@ -279,6 +285,7 @@ points = [[16.25, 2], [42.0, 50]]
 
 [[devices]]
 name = "РПД-200П / РПД-200СП"
+manual = "RPD-200SP.pdf"
 information = "тип РА: постоянный\nнапряжение: 70-200 кВ\nдиаметр фокусного пятна: 3.5 x 1.5 мм"
 electricPower = 1000
 currentAdjustment = true
@@ -330,6 +337,7 @@ points = [[11.2, 2], [36.0, 50]]
 [[devices]]
 #id = "arina_9"
 name = "АРИНА-9"
+manual = "Arina-3-7-9.pdf"
 information = "тип РА: импульсный\nнапряжение: 300 кВ\nдиаметр фокусного пятна: 2.5 мм"
 electricPower = 300.0
 voltageMaximum = 300.0

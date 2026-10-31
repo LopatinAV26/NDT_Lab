@@ -16,6 +16,8 @@ namespace NDT
 	/// @brief Знак "(?)" с всплывающей подсказкой при наведении
 	/// @param desc Текст подсказки
 	void HelpMarker(const char *desc);
+	/// @brief Открыть паспорт аппарата из папки manual рядом с исполняемым файлом.
+	void ManualLink(const char *label, const char *filename);
 
 	/// @brief Получить текущую локальную дату в формате ISO 8601 (YYYY-MM-DD) - для хранения в БД
 	/// @return std::string в формате ISO 8601 (YYYY-MM-DD)

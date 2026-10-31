@@ -59,6 +59,9 @@ std::vector<XrayDevice> ResourceManager::LoadDevices(const std::filesystem::path
         if (auto *value = deviceTable->get("information"))
             device.information = value->value_or("");
 
+        if (auto *value = deviceTable->get("manual"))
+            device.manualFile = value->value_or("");
+
         if (auto *value = deviceTable->get("model"))
             device.model = value->value_or("");
 

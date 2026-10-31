@@ -546,7 +546,9 @@ void NomogramWindow::Show()
 	ImGui::BeginChild("##controls", ImVec2(controlsWidth, 0.f));
 	ImGui::PushItemWidth(-FLT_MIN); // поля и график — на всю ширину левой части
 
-	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("(?)").x - spacing);
+	const bool hasManual = !calculatedDevices[deviceIndex].manualFile.empty();
+	const float manualWidth = hasManual ? ImGui::CalcTextSize("Руководство РА").x + spacing : 0.f;
+	ImGui::SetNextItemWidth(std::max(1.f, ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("(?)").x - spacing - manualWidth));
 	if (ImGui::BeginCombo("##Аппарат#", calculatedDevices[deviceIndex].name.c_str()))
 	{
 		for (int i = 0; i < std::ssize(calculatedDevices); ++i)
@@ -570,6 +572,11 @@ void NomogramWindow::Show()
 	ImGui::SameLine();
 
 	NDT::HelpMarker(calculatedDevices[deviceIndex].information.c_str());
+	if (!calculatedDevices[deviceIndex].manualFile.empty())
+	{
+		ImGui::SameLine();
+		NDT::ManualLink("Руководство РА", calculatedDevices[deviceIndex].manualFile.c_str());
+	}
 
 	static constexpr const char *schemeNames[] = {"Панорамная", "Фронтальная", "На эллипс", "Пластина"};
 	static_assert(std::size(schemeNames) == static_cast<size_t>(Scheme::Count));

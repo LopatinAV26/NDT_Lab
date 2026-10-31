@@ -29,6 +29,7 @@ struct XrayDevice
 {
 	std::string name;
 	std::string information;
+	std::string manualFile;
 	std::string model; // общая модель для вариантов номограммы одного аппарата
 	XrayExposureMode exposureMode = XrayExposureMode::Any;
 	std::vector<Curve> curveVector;

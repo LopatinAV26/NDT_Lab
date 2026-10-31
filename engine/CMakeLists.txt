@@ -4,6 +4,15 @@ file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS
 
 add_executable(${PROJECT_NAME} WIN32 ${SRC_FILES})
 
+# Паспорта открываются относительно исполняемого файла, независимо от рабочей папки.
+# Обновляем PDF при каждой сборке, даже если перелинковка программы не требуется.
+add_custom_target(ndtlab_manuals ALL
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${PROJECT_SOURCE_DIR}/resources/manual" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/manual"
+    VERBATIM
+)
+add_dependencies(${PROJECT_NAME} ndtlab_manuals)
+
 # Иконка .exe в проводнике Windows. resources/app.rc ссылается на
 # resources/app.ico (нужно положить туда сам .ico - см. пояснение).
 # На других платформах .rc не используется, поэтому подключаем только под Windows.

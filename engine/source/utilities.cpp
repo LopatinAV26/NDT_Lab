@@ -6,6 +6,7 @@
 #include <cmath>
 #include <fstream>
 #include <filesystem>
+#include <SDL3/SDL.h>
 
 // RenderTextEllipsis - внутренняя функция ImGui (используется самим ImGui для заголовков таблиц),
 // авторы просят не использовать её вне imgui.cpp - сигнатура может измениться при обновлении ImGui
@@ -228,6 +229,36 @@ namespace NDT
 	{
 		const std::u8string pathUtf8 = path.u8string();
 		return std::string(reinterpret_cast<const char *>(pathUtf8.data()), pathUtf8.size());
+	}
+
+	void ManualLink(const char *label, const char *filename)
+	{
+		if (!ImGui::TextLink(label))
+			return;
+		const char *base = SDL_GetBasePath();
+		if (!base)
+			return;
+		std::string path = PathToUtf8(PathFromUtf8(base) / "manual" / PathFromUtf8(filename));
+		std::replace(path.begin(), path.end(), '\\', '/');
+		// UNC: file://server/share; локальный путь: file:///... .
+		std::string url = path.starts_with("//") ? "file:" : "file://";
+		if (path.front() != '/')
+			url += '/';
+		constexpr char hex[] = "0123456789ABCDEF";
+		for (const unsigned char c : path)
+		{
+			if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+				c == '/' || c == ':' || c == '-' || c == '_' || c == '.' || c == '~')
+				url += static_cast<char>(c);
+			else
+			{
+				url += '%';
+				url += hex[c >> 4];
+				url += hex[c & 15];
+			}
+		}
+		if (!SDL_OpenURL(url.c_str()))
+			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot open manual '%s': %s", filename, SDL_GetError());
 	}
 
 	void OpenFileFromBytes(const std::string &fileName, const std::vector<std::uint8_t> &fileData)
