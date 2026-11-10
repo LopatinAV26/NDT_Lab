@@ -1243,9 +1243,28 @@ void NomogramWindow::DrawScheme(ImVec2 size)
 		FlatFilm(cl, -filmHalf, filmHalf, filmY, 1.f);
 		if (elliptic)
 		{
+			auto projectionRay = [&](float detectorX)
+			{
+				if (!broken)
+				{
+					Ray(cl, sx, 0.f, detectorX, filmY);
+					return;
+				}
+				// Как у пучка: выше разрыва — от показанного источника с настоящим углом,
+				// ниже — от настоящего источника за рамкой до той же точки детектора.
+				const float vy = aShown - aReal;
+				const float slope = (detectorX - sourceShift) / (filmY - vy);
+				const float gapY = cl.P(0.f, breakY).y;
+				cl.dl->PushClipRect(p0, {longMax.x, gapY - 3.f}, true);
+				Ray(cl, sx, 0.f, sx + slope * breakY, breakY);
+				cl.dl->PopClipRect();
+				cl.dl->PushClipRect({p0.x, gapY + 3.f}, longMax, true);
+				Ray(cl, sourceShift, vy, detectorX, filmY);
+				cl.dl->PopClipRect();
+			};
 			// луч через верхний шов приходит на детектор левее нижнего — получается эллипс
-			Ray(cl, sx, 0.f, top > 0.f ? -sep : 0.f, filmY);
-			Ray(cl, sx, 0.f, 0.f, filmY);
+			projectionRay(top > 0.f ? -sep : 0.f);
+			projectionRay(0.f);
 
 			// изображения швов: верхний увеличен в (f + De + 3) / f раз — по настоящим размерам
 			const float weldHalf = std::max(t * 0.7f, cl.Mm(3.f));
