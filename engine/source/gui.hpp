@@ -24,7 +24,6 @@ public:
 	/// @brief Пересчитать масштаб (шрифт + отступы) от appData.mainScale/fontSize - вызывать при инициализации
 	/// и при смене DPI монитора (SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED)
 	void ApplyScale();
-	static void SetCustomTheme();
 
 	/// @brief Вызывается из Core::ProcessEvent на SDL_EVENT_QUIT (крестик окна/Alt+F4) - вместо
 	/// немедленного выхода показывает окно подтверждения на следующем кадре

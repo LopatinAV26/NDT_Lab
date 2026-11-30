@@ -9,8 +9,7 @@ enum class GuiStyle
 {
 	Dark,
 	Light,
-	Classic,
-	Custom
+	Classic
 };
 
 enum class AppFont
@@ -43,7 +42,7 @@ public:
 	const char *pathToImGuiIniFile = "resources/imgui.ini";
 	std::string driverName;
 	std::string rendererName;
-	GuiStyle style = GuiStyle::Classic;
+	GuiStyle style = GuiStyle::Dark;
 	Vsync mode = Vsync::enabled;
 	std::string vsyncModeName;
 	float mainScale = 1.0f;

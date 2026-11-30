@@ -141,6 +141,8 @@ void SettingsWindow::SetFont()
 		case AppFont::NotoSansBoldItalic:
 			ImGui::GetIO().FontDefault = appData.fontNotoSansBoldItalic;
 			break;
+		case AppFont::Count:
+    		break;
 		}
 	}
 }
@@ -155,8 +157,6 @@ void SettingsWindow::SetGuiStyle()
 	ImGui::RadioButton("Light", &currentStyleIndex, static_cast<int>(GuiStyle::Light));
 	ImGui::SameLine();
 	ImGui::RadioButton("Classic", &currentStyleIndex, static_cast<int>(GuiStyle::Classic));
-	ImGui::SameLine();
-	ImGui::RadioButton("Custom", &currentStyleIndex, static_cast<int>(GuiStyle::Custom));
 
 	if (currentStyleIndex == static_cast<int>(appData.style))
 		return;
@@ -175,10 +175,6 @@ void SettingsWindow::SetGuiStyle()
 
 	case GuiStyle::Classic:
 		ImGui::StyleColorsClassic();
-		break;
-	
-	case GuiStyle::Custom:
-		Gui::SetCustomTheme();
 		break;
 	}
 }
